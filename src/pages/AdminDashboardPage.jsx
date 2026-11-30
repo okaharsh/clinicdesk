@@ -12,7 +12,7 @@ export default function AdminDashboardPage(){
     async function load(){
       const {data}=await supabase
         .from('appointments')
-        .select('*,patients(full_name,phone,age)')
+        .select('*')
         .order('appointment_date',{ascending:true})
         .order('appointment_time',{ascending:true})
         .limit(30)
@@ -42,12 +42,12 @@ export default function AdminDashboardPage(){
       <section className="panel">
         <div className="panel-head"><h2>Upcoming appointments</h2><Link className="text-link" to="/admin-portal/dashboard/appointments">View all</Link></div>
         {loading?<div className="empty-state"><div className="spinner" style={{margin:'auto'}}/></div>:appointments.length?
-          <div className="table-wrap"><table className="admin-table"><thead><tr><th>Patient</th><th>Time</th><th>Reason</th><th>Priority</th></tr></thead><tbody>{appointments.slice(0,8).map(a=><tr key={a.id}><td><strong>{a.patients?.full_name||a.patient_name||'—'}</strong></td><td>{formatTime(a.appointment_time)}</td><td>{a.reason}</td><td><Priority value={a.priority}/></td></tr>)}</tbody></table></div>
+          <div className="table-wrap"><table className="admin-table"><thead><tr><th>Patient</th><th>Time</th><th>Reason</th><th>Priority</th></tr></thead><tbody>{appointments.slice(0,8).map(a=><tr key={a.id}><td><strong>{a.patient_name||'—'}</strong></td><td>{formatTime(a.appointment_time)}</td><td>{a.reason}</td><td><Priority value={a.priority}/></td></tr>)}</tbody></table></div>
           :<div className="empty-state">No appointments scheduled yet.</div>}
       </section>
       <section className="panel">
         <div className="panel-head"><h2>Today’s schedule</h2><Link className="text-link" to="/admin-portal/dashboard/schedule">Open calendar</Link></div>
-        {todayItems.length?todayItems.map(a=><div className="summary-row" key={a.id}><span>{formatTime(a.appointment_time)}</span><strong>{a.patients?.full_name||a.patient_name||'Patient'}</strong></div>):<div className="empty-state">No appointments today.</div>}
+        {todayItems.length?todayItems.map(a=><div className="summary-row" key={a.id}><span>{formatTime(a.appointment_time)}</span><strong>{a.patient_name||'Patient'}</strong></div>):<div className="empty-state">No appointments today.</div>}
       </section>
     </div>
   </>

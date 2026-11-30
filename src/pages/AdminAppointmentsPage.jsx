@@ -13,7 +13,7 @@ export default function AdminAppointmentsPage() {
     setLoading(true)
     const { data } = await supabase
       .from('appointments')
-      .select('*,patients(full_name,phone,age)')
+      .select('*')
       .order('appointment_date', { ascending: true })
       .order('appointment_time', { ascending: true })
     setAppointments(data || [])
@@ -29,8 +29,8 @@ export default function AdminAppointmentsPage() {
       .filter((appointment) => {
         const term = search.toLowerCase()
         const matchesSearch = !term ||
-          appointment.patients?.full_name?.toLowerCase().includes(term) ||
-          appointment.patients?.phone?.includes(search)
+          appointment.patient_name?.toLowerCase().includes(term) ||
+          appointment.patient_phone?.includes(search)
 
         const status = filter.toLowerCase()
         let matchesFilter = true
@@ -68,7 +68,7 @@ export default function AdminAppointmentsPage() {
   function handleAction(event, appointment) {
     const action = event.target.value
     if (action === 'confirm') update(appointment.id, { status: 'confirmed' })
-    if (action === 'reject') update(appointment.id, { status: 'cancelled' })
+    if (action === 'reject') update(appointment.id, { status: 'rejected' })
     if (action === 'reschedule') reschedule(appointment.id)
     if (action === 'complete') update(appointment.id, { status: 'completed' })
     if (action === 'cancel') update(appointment.id, { status: 'cancelled' })
@@ -77,68 +77,30 @@ export default function AdminAppointmentsPage() {
 
   return (
     <>
-      <header className="admin-header">
-        <div><p>Patient management</p><h1>Appointments</h1></div>
-      </header>
-
+      <header className="admin-header"><div><p>Patient management</p><h1>Appointments</h1></div></header>
       <div className="toolbar">
-        <div className="search-box">
-          <Search size={16} />
-          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name or phone" />
-        </div>
-        <div className="filter-tabs">
-          {['All', 'Today', 'Upcoming', 'Pending', 'Completed', 'Cancelled'].map((value) => (
-            <button key={value} className={filter === value ? 'active' : ''} onClick={() => setFilter(value)}>{value}</button>
-          ))}
-        </div>
+        <div className="search-box"><Search size={16}/><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name or phone" /></div>
+        <div className="filter-tabs">{['All','Today','Upcoming','Pending','Completed','Cancelled'].map(value => <button key={value} className={filter === value ? 'active' : ''} onClick={() => setFilter(value)}>{value}</button>)}</div>
       </div>
-
       <section className="panel">
         <div className="table-wrap">
-          {loading ? (
-            <div className="empty-state"><div className="spinner" style={{ margin: 'auto' }} /></div>
-          ) : filtered.length ? (
+          {loading ? <div className="empty-state"><div className="spinner" style={{margin:'auto'}} /></div> : filtered.length ? (
             <table className="admin-table">
-              <thead>
-                <tr><th>Patient</th><th>Date & time</th><th>Age</th><th>Contact</th><th>Reason</th><th>Status</th><th>Priority</th><th>Actions</th></tr>
-              </thead>
-              <tbody>
-                {filtered.map((appointment) => (
-                  <tr key={appointment.id}>
-                    <td><strong>{appointment.patients?.full_name}</strong></td>
-                    <td>{formatDate(appointment.appointment_date)}<br /><small>{formatTime(appointment.appointment_time)}</small></td>
-                    <td>{appointment.patients?.age || '—'}</td>
-                    <td>{appointment.patients?.phone}</td>
-                    <td>{appointment.reason}</td>
-                    <td>{appointment.status}</td>
-                    <td>
-                      <div className="action-menu">
-                        <select value={appointment.priority || 'normal'} onChange={(event) => update(appointment.id, { priority: event.target.value })}>
-                          <option value="urgent">Urgent</option>
-                          <option value="high">High</option>
-                          <option value="normal">Normal</option>
-                        </select>
-                      </div>
-                    </td>
-                    <td>
-                      <div className="action-menu">
-                        <select defaultValue="" onChange={(event) => handleAction(event, appointment)}>
-                          <option value="" disabled>Actions</option>
-                          <option value="confirm">Confirm</option>
-                          <option value="reject">Reject</option>
-                          <option value="reschedule">Reschedule</option>
-                          <option value="complete">Complete</option>
-                          <option value="cancel">Cancel</option>
-                        </select>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
+              <thead><tr><th>Patient</th><th>Date & time</th><th>Age</th><th>Contact</th><th>Reason</th><th>Status</th><th>Priority</th><th>Actions</th></tr></thead>
+              <tbody>{filtered.map(appointment => (
+                <tr key={appointment.id}>
+                  <td><strong>{appointment.patient_name || 'Patient'}</strong></td>
+                  <td>{formatDate(appointment.appointment_date)}<br/><small>{formatTime(appointment.appointment_time)}</small></td>
+                  <td>{appointment.age || '—'}</td>
+                  <td>{appointment.patient_phone || '—'}</td>
+                  <td>{appointment.reason}</td>
+                  <td>{appointment.status}</td>
+                  <td><div className="action-menu"><select value={appointment.priority || 'normal'} onChange={event => update(appointment.id,{priority:event.target.value})}><option value="urgent">Urgent</option><option value="high">High</option><option value="normal">Normal</option></select></div></td>
+                  <td><div className="action-menu"><select defaultValue="" onChange={event => handleAction(event,appointment)}><option value="" disabled>Actions</option><option value="confirm">Confirm</option><option value="reject">Reject</option><option value="reschedule">Reschedule</option><option value="complete">Complete</option><option value="cancel">Cancel</option></select></div></td>
+                </tr>
+              ))}</tbody>
             </table>
-          ) : (
-            <div className="empty-state">No appointments match this view.</div>
-          )}
+          ) : <div className="empty-state">No appointments match this view.</div>}
         </div>
       </section>
     </>
