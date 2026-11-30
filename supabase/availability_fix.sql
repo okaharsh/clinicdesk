@@ -1,13 +1,13 @@
--- ClinicDesk availability RPC fix
--- Run this migration in Supabase SQL Editor.
--- It updates only the availability and booking RPC definitions.
+-- ClinicDesk availability migration
+-- Applies public.get_available_slots(p_date date) exactly as called by the frontend.
+-- Run in Supabase SQL Editor only; this migration does not execute automatically.
 
 create or replace function public.get_available_slots(p_date date)
 returns table(slot_time time)
 language plpgsql
 stable
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_today date;
@@ -87,12 +87,17 @@ create or replace function public.book_appointment(
 returns table(id uuid, booking_reference text)
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
+  v_today date;
+  v_now time;
   v_reference text;
   v_patient_id uuid;
 begin
+  v_today := ((now() at time zone 'Asia/Kolkata'))::date;
+  v_now := ((now() at time zone 'Asia/Kolkata'))::time;
+
   if btrim(coalesce(p_full_name, '')) = '' or p_age < 1 or p_age > 120 then
     raise exception 'Invalid patient details';
   end if;
@@ -101,15 +106,11 @@ begin
     raise exception 'Invalid phone number';
   end if;
 
-  if p_appointment_date is null
-     or p_appointment_date < ((now() at time zone 'Asia/Kolkata'))::date
-  then
+  if p_appointment_date is null or p_appointment_date < v_today then
     raise exception 'Appointment date must be today or in the future';
   end if;
 
-  if p_appointment_date = ((now() at time zone 'Asia/Kolkata'))::date
-     and p_appointment_time <= ((now() at time zone 'Asia/Kolkata'))::time
-  then
+  if p_appointment_date = v_today and p_appointment_time <= v_now then
     raise exception 'This time has already passed';
   end if;
 
@@ -152,7 +153,8 @@ begin
       'pending',
       'normal'
     )
-    returning public.appointments.id, public.appointments.booking_reference
+    returning public.appointments.id,
+              public.appointments.booking_reference
       into id, booking_reference;
   exception when unique_violation then
     raise exception 'That appointment time was just booked';
@@ -168,3 +170,27 @@ revoke all on function public.book_appointment(text,text,text,integer,date,time,
 grant execute on function public.book_appointment(text,text,text,integer,date,time,text,text) to anon, authenticated;
 
 notify pgrst, 'reload schema';
+
+-- Optional approved schedule configuration.
+-- Run this statement separately only after the doctor approves these hours.
+-- It does not run automatically as part of the RPC migration above.
+--
+-- insert into public.doctor_availability (
+--   day_of_week,
+--   start_time,
+--   end_time,
+--   slot_duration,
+--   is_available
+-- ) values
+--   (1, '09:00:00', '18:00:00', 30, true),
+--   (2, '09:00:00', '18:00:00', 30, true),
+--   (3, '09:00:00', '18:00:00', 30, true),
+--   (4, '09:00:00', '18:00:00', 30, true),
+--   (5, '09:00:00', '18:00:00', 30, true),
+--   (6, '09:00:00', '18:00:00', 30, true),
+--   (0, '09:00:00', '18:00:00', 30, false)
+-- on conflict (day_of_week) do update set
+--   start_time = excluded.start_time,
+--   end_time = excluded.end_time,
+--   slot_duration = excluded.slot_duration,
+--   is_available = excluded.is_available;
